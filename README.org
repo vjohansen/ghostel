@@ -2348,6 +2348,7 @@ to your config.
 | =M-x ghostel-force-redraw=             | Force a full terminal redraw.                                             |
 | =M-x ghostel-debug-typing-latency=     | Measure per-keystroke typing latency.                                     |
 | =M-x ghostel-debug-info=               | Collect a diagnostic report to attach to bug reports.                     |
+| =M-x ghostel-debug-rows=               | Show the visible rows with their text properties and overlays.            |
 | =M-x ghostel-debug-start=              | Log terminal events to =*ghostel-debug*= (=ghostel-debug-stop= ends it).    |
 | =M-x ghostel-sync-theme=               | Re-sync the color palette after a theme change.                           |
 | =M-x ghostel-ssh-clear-terminfo-cache= | Clear the outbound-ssh terminfo install cache (force re-probe).           |

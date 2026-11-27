@@ -744,6 +744,125 @@ will render."
       (display-buffer out)
       (message "Wrote *ghostel-debug-glyph* - paste into the issue"))))
 
+;;; Buffer rows
+
+(defun ghostel-debug--abbrev (value)
+  "Return VALUE with keymaps and image data replaced by short tags."
+  (cond
+   ((eq value ghostel-link-map) 'ghostel-link-map)
+   ((eq (car-safe value) 'keymap) '<keymap>)
+   ((eq (car-safe value) 'image)
+    (cons 'image
+          (cl-loop for (key val) on (cdr value) by #'cddr
+                   nconc (list key (if (eq key :data)
+                                       (format "<%d bytes>" (length val))
+                                     val)))))
+   ((consp value)
+    (cons (ghostel-debug--abbrev (car value))
+          (ghostel-debug--abbrev (cdr value))))
+   (t value)))
+
+(defun ghostel-debug--format-props (props)
+  "Return the property list PROPS as KEY VALUE pairs on one line."
+  (let ((print-length 12)
+        (print-level 5))
+    (mapconcat
+     (lambda (pair)
+       (format "%s %s" (car pair)
+               (truncate-string-to-width
+                (prin1-to-string (ghostel-debug--abbrev (cadr pair)))
+                160 nil nil "...")))
+     (cl-loop for (key val) on props by #'cddr collect (list key val))
+     "  ")))
+
+;;;###autoload
+(defun ghostel-debug-rows (&optional beg end)
+  "Show the rows of the current buffer with their text properties.
+Report the lines the selected window shows, or the region when it is
+active.  Each line is labeled with its viewport row, or `sb' for a
+scrollback line, and followed by every run of text properties on it,
+including its newline, where the renderer marks soft wraps.  The
+report also lists the overlays in the range and the terminal state
+the renderer publishes in buffer-local variables.  BEG and END bound
+the lines reported; nil means the whole buffer."
+  (interactive
+   (if (use-region-p)
+       (list (region-beginning) (region-end))
+     (list (window-start) (window-end nil t))))
+  (let* ((beg (or beg (point-min)))
+         (end (or end (point-max)))
+         (vp-start (ghostel--viewport-start))
+         (vp-line (and vp-start (line-number-at-pos vp-start)))
+         (cursor-row (cdr ghostel--cursor-pos))
+         (pt (point))
+         (out (get-buffer-create "*ghostel-debug-rows*"))
+         (standard-output out)
+         (print-escape-newlines t)
+         (inhibit-read-only t))
+    (with-current-buffer out
+      (erase-buffer))
+    (princ (format "=== ghostel-debug-rows: %s ===\n\n" (buffer-name)))
+    (princ "--- State ---\n")
+    (princ (format "Terminal:            %s cols x %s rows\n"
+                   ghostel--term-cols ghostel--term-rows))
+    (princ (format "Buffer lines:        %d (%s scrollback)\n"
+                   (count-lines (point-min) (point-max))
+                   (if vp-line (1- vp-line) "?")))
+    (princ (format "Viewport start:      %s\n" vp-start))
+    (princ (format "Cursor (col . row):  %S at %s, style %s\n"
+                   ghostel--cursor-pos ghostel--cursor-char-pos
+                   ghostel--cursor-style))
+    (princ (format "Point:               %d\n" pt))
+    (princ (format "Input mode:          %s\n" ghostel--input-mode))
+    (princ (format "Range shown:         %d-%d\n" beg end))
+    (princ "\n--- Overlays ---\n")
+    (let ((ovs (sort (overlays-in beg end)
+                     (lambda (a b) (< (overlay-start a) (overlay-start b))))))
+      (unless ovs (princ "(none)\n"))
+      (dolist (ov ovs)
+        (princ (format "%d-%d%s  %s\n"
+                       (overlay-start ov) (overlay-end ov)
+                       (cond ((eq ov ghostel--fake-cursor-overlay)
+                              " (fake cursor)")
+                             ((eq ov ghostel--top-pad-overlay) " (top pad)")
+                             (t ""))
+                       (ghostel-debug--format-props
+                        (overlay-properties ov))))))
+    (princ "\n--- Rows ---\n")
+    (save-excursion
+      (goto-char beg)
+      (forward-line 0)
+      (let ((line (line-number-at-pos)))
+        (while (and (< (point) end) (not (eobp)))
+          (let* ((bol (point))
+                 (eol (line-end-position))
+                 (row (and vp-line (>= line vp-line) (- line vp-line)))
+                 (pos bol)
+                 (stop (min (1+ eol) (point-max))))
+            (princ (format "\n%s  line %d  @%d  %S%s%s\n"
+                           (if row (format "vp %2d" row) "sb   ")
+                           line bol
+                           (buffer-substring-no-properties bol eol)
+                           (if (and row (eql row cursor-row))
+                               (format "  <- cursor col %d"
+                                       (car ghostel--cursor-pos))
+                             "")
+                           (if (<= bol pt eol) "  <- point" "")))
+            (while (< pos stop)
+              (let ((next (next-property-change pos nil stop))
+                    (props (text-properties-at pos)))
+                (when props
+                  (princ (format "    %d-%d %S  %s\n" pos next
+                                 (buffer-substring-no-properties pos next)
+                                 (ghostel-debug--format-props props))))
+                (setq pos next))))
+          (setq line (1+ line))
+          (forward-line 1))))
+    (with-current-buffer out
+      (goto-char (point-min))
+      (special-mode))
+    (display-buffer out)))
+
 ;;; Environment diagnostics
 
 ;;;###autoload
