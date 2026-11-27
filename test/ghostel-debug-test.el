@@ -112,6 +112,31 @@ send."
       (when (get-buffer "*ghostel-debug-glyph*")
         (kill-buffer "*ghostel-debug-glyph*")))))
 
+(ert-deftest ghostel-test-debug-rows-reports-rows-and-properties ()
+  "`ghostel-debug-rows' labels rows and lists their property runs."
+  (let ((display-buffer-overriding-action '(display-buffer-no-window)))
+    (unwind-protect
+        (with-temp-buffer
+          (insert "old output\n"
+                  (propertize "$ " 'ghostel-prompt t)
+                  (propertize "\n" 'ghostel-wrap t)
+                  (propertize "link" 'keymap ghostel-link-map)
+                  (propertize " " 'display
+                              (list 'image :type 'png :data "PNGDATA"))
+                  "\n")
+          (setq-local ghostel--term-rows 2
+                      ghostel--cursor-pos '(2 . 0))
+          (ghostel-debug-rows)
+          (with-current-buffer "*ghostel-debug-rows*"
+            (let ((content (buffer-string)))
+              (should (string-match-p "^sb +line 1  @1  \"old output\"$" content))
+              (should (string-match-p "^vp  0  line 2 .*<- cursor col 2" content))
+              (should (string-match-p "^    14-15 \"\\\\n\"  ghostel-wrap t$" content))
+              (should (string-match-p "keymap ghostel-link-map" content))
+              (should (string-match-p ":data \"<7 bytes>\"" content)))))
+      (when (get-buffer "*ghostel-debug-rows*")
+        (kill-buffer "*ghostel-debug-rows*")))))
+
 (ert-deftest ghostel-test-debug-info-environment-section ()
   "`ghostel-debug-info' renders the Environment section.
 The section shows the spawn env ghostel hands the shell (TERM,
