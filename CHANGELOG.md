@@ -39,6 +39,10 @@ All notable changes to this project will be documented in this file.
   the native module installer selects them on musl-based Linux such as
   Alpine and Chimera, where the glibc module fails to load.  They require
   musl 1.2.5 or newer.
+- `ghostel-debug-rows` shows the rows in the window, or the region, with
+  their viewport row or scrollback label and every run of text properties
+  on them, plus the overlays there and the cursor state the renderer
+  publishes.
 
 ### Changed
 - libghostty bumped to libghostty-vt 1.0.2 (2026-11-24).
