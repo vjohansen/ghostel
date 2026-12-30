@@ -1010,8 +1010,11 @@ terminal buffer current.  The default member, =ghostel-default-notify=, uses the
 [[https://github.com/jwiegley/alert][alert]] package when installed - it picks a sensible backend per platform
 (=osascript= on macOS, libnotify on Linux, Growl, terminal-notifier, etc.) and is
 configurable via =alert-default-style=.  Install it from MELPA with
-=M-x package-install RET alert RET=.  When =alert= is not available, it falls back
-to =message=, which only appears in the echo area.
+=M-x package-install RET alert RET=.  When =alert= is not available, it shows a
+native notification: a tray notification on Windows (one at a time, closed after
+30 seconds), or a D-Bus notification in an Emacs built with D-Bus.  Without
+either, as in a terminal frame on Windows, it falls back to =message=, which only
+appears in the echo area.
 
 Remove the default member to silence notifications, or add your own to route
 them elsewhere:

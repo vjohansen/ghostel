@@ -569,6 +569,27 @@ through the dispatcher ends up at the alert backend."
         (ghostel-default-notify "" "hi")
         (should (equal (plist-get (cdr captured) :title) (buffer-name)))))))
 
+(ert-deftest ghostel-test-default-notify-native-without-alert ()
+  "Without alert, notify natively, else with `message'."
+  (provide 'alert)           ; Don't load a real alert over the nil stub.
+  (require 'ghostel-notify)  ; Loading it later would replace the stub.
+  (let ((native nil)
+        (shown t)
+        (messages nil))
+    (cl-letf (((symbol-function 'alert) nil)
+              ((symbol-function 'ghostel-native-notify)
+               (lambda (title body) (push (cons title body) native) shown))
+              ((symbol-function 'message)
+               (lambda (fmt &rest args)
+                 (push (apply #'format fmt args) messages))))
+      (with-temp-buffer
+        (ghostel-default-notify "T" "B")
+        (should (equal '(("T" . "B")) native))
+        (should-not messages)
+        (setq shown nil)
+        (ghostel-default-notify "T" "B")
+        (should (equal '("T: B") messages))))))
+
 (ert-deftest ghostel-test-mode-line-refresh-skips-fmlu-when-unchanged ()
   "Refresh skips FMLU when the composed mode-line value is unchanged."
   (let ((fmlu-calls 0))

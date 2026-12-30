@@ -823,6 +823,7 @@ to nil to disable the regex fallback entirely (OSC 133 only)."
 (autoload 'ghostel--bookmark-handler "ghostel-bookmark")
 (autoload 'ghostel-desktop-save-buffer "ghostel-desktop")
 (autoload 'ghostel-desktop-restore-buffer "ghostel-desktop")
+(autoload 'ghostel-native-notify "ghostel-notify")
 
 ;; Restore desktop-saved terminals; loads ghostel-desktop.el lazily on use.
 (add-to-list 'desktop-buffer-mode-handlers

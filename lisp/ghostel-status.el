@@ -34,6 +34,7 @@
 (declare-function ghostel--mode-line-refresh "ghostel")
 (declare-function ghostel--run-hook-safely "ghostel")
 (declare-function ghostel--update-title "ghostel")
+(declare-function ghostel-native-notify "ghostel-notify")
 
 
 ;;; Customization
@@ -169,16 +170,20 @@ root `clear', an empty one, a new prompt, process exit or RIS.")
   "Non-nil while status changes must not notify.")
 
 (defun ghostel-default-notify (title body)
-  "Show TITLE and BODY with `alert', else `message'.
+  "Show TITLE and BODY with `alert', else natively, else with `message'.
 The alert package (https://github.com/jwiegley/alert) picks a backend
-per platform: osascript on macOS, libnotify on Linux, etc.  An empty
-TITLE, as in iTerm2-style OSC 9, shows the buffer name instead."
+per platform: osascript on macOS, libnotify on Linux, etc.  Without
+it, `ghostel-native-notify' shows a Windows tray notification or a
+D-Bus notification.  An empty TITLE, as in iTerm2-style OSC 9, shows
+the buffer name instead."
   (let ((summary (if (or (null title) (string-empty-p title))
                      (buffer-name)
                    title)))
-    (if (and (require 'alert nil t) (fboundp 'alert))
-        (alert body :title summary)
-      (message "%s: %s" summary body))))
+    (cond ((and (require 'alert nil t) (fboundp 'alert))
+           (alert body :title summary))
+          ((progn (require 'ghostel-notify)
+                  (ghostel-native-notify summary body)))
+          (t (message "%s: %s" summary body)))))
 
 (defun ghostel-tty-forward-notify (title body)
   "Forward notifications to the outer terminal.

@@ -11,6 +11,10 @@ All notable changes to this project will be documented in this file.
 - `ghostel-status-notify-unless` sets when a program status change does
   not notify: `seen` (the default) while its terminal is the buffer you are
   looking at, `focus` also while any Emacs frame has focus, nil never.
+- Without the alert package, `ghostel-default-notify` shows a native
+  desktop notification: a Windows tray notification, or a D-Bus
+  notification in an Emacs built with D-Bus.  It used to show the
+  notification only in the echo area.
 
 ### Changed
 - `global-visual-line-mode` no longer turns on in new ghostel buffers.  Rows
