@@ -1014,7 +1014,8 @@ configurable via =alert-default-style=.  Install it from MELPA with
 native notification: a tray notification on Windows (one at a time, closed after
 30 seconds), or a D-Bus notification in an Emacs built with D-Bus.  Without
 either, as in a terminal frame on Windows, it falls back to =message=, which only
-appears in the echo area.
+appears in the echo area.  An empty body shows the terminal title
+(=ghostel-title=) instead, else the buffer name.
 
 Remove the default member to silence notifications, or add your own to route
 them elsewhere:
@@ -1104,7 +1105,10 @@ default members:
   =ghostel-status-notify-unless= to =focus= to notify only while no Emacs
   frame has focus, or to nil to notify always; OSC 9 and OSC 777
   notifications are not affected.  The title is the record's
-  title, else its app; =ghostel-status-app= resolves an app inherited from
+  mode line label, like ✅, then its title, else its app, else the buffer
+  name; the text is its message, else its state when there is no label to
+  show it, followed by the terminal title (=ghostel-title=), such as an
+  agent's session name.  =ghostel-status-app= resolves an app inherited from
   an ancestor record.  To notify with more than title and text, for example
   buttons per kind, replace the member; =ghostel-status-attention-p= is its
   condition:

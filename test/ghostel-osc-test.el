@@ -569,6 +569,26 @@ through the dispatcher ends up at the alert backend."
         (ghostel-default-notify "" "hi")
         (should (equal (plist-get (cdr captured) :title) (buffer-name)))))))
 
+(ert-deftest ghostel-test-default-notify-adds-terminal-title ()
+  "The terminal title takes the place of an empty body."
+  (provide 'alert)
+  (let ((captured nil))
+    (cl-letf (((symbol-function 'alert)
+               (lambda (msg &rest kw) (setq captured (cons msg kw)))))
+      (with-temp-buffer
+        (rename-buffer "*ghostel: zsh*" t)
+        (setq-local ghostel-title "Fix bug")
+        (ghostel-default-notify "claude" "Apply plan?")
+        (should (equal '("Apply plan?" :title "claude") captured))
+        (ghostel-default-notify "claude" "")
+        (should (equal "Fix bug" (car captured)))
+        ;; Not repeated after a title ending with it, as after a status label.
+        (ghostel-default-notify "[done] Fix bug" "")
+        (should (equal (buffer-name) (car captured)))
+        (setq-local ghostel-title nil)
+        (ghostel-default-notify "claude" "")
+        (should (equal (buffer-name) (car captured)))))))
+
 (ert-deftest ghostel-test-default-notify-native-without-alert ()
   "Without alert, notify natively, else with `message'."
   (provide 'alert)           ; Don't load a real alert over the nil stub.
@@ -1073,9 +1093,18 @@ Downstream consumers (notably `ghostel-compile') depend on it."
                  (push (cons string terminal) sent))))
       (ghostel-tty-forward-notify "" "Hello world")
       (ghostel-tty-forward-notify "Subject" "Body text")
-      (should (equal `(("\e]777;notify;Subject;Body text\e\\" . ,(selected-frame))
-                       ("\e]9;Hello world\e\\" . ,(selected-frame)))
-                     sent)))))
+      (with-temp-buffer
+        (let ((name (rename-buffer "*ghostel: zsh*" t)))
+          (setq-local ghostel-title "Fix bug")
+          (ghostel-tty-forward-notify "[done] claude" "")
+          (setq-local ghostel-title nil)
+          (ghostel-tty-forward-notify "[done] claude" "")
+          (should (equal `((,(format "\e]777;notify;[done] claude;%s\e\\" name)
+                            . ,(selected-frame))
+                           ("\e]777;notify;[done] claude;Fix bug\e\\" . ,(selected-frame))
+                           ("\e]777;notify;Subject;Body text\e\\" . ,(selected-frame))
+                           ("\e]9;Hello world\e\\" . ,(selected-frame)))
+                         sent)))))))
 
 (provide 'ghostel-osc-test)
 ;;; ghostel-osc-test.el ends here

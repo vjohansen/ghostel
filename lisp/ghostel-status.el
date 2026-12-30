@@ -36,6 +36,8 @@
 (declare-function ghostel--update-title "ghostel")
 (declare-function ghostel-native-notify "ghostel-notify")
 
+(defvar ghostel-title)
+
 
 ;;; Customization
 
@@ -169,36 +171,52 @@ root `clear', an empty one, a new prompt, process exit or RIS.")
 (defvar ghostel-status-inhibit-notify nil
   "Non-nil while status changes must not notify.")
 
+(defun ghostel-status--notify-session (summary)
+  "Return `ghostel-title' when non-empty and not at the end of SUMMARY."
+  (and ghostel-title
+       (not (string-empty-p ghostel-title))
+       (not (string-suffix-p ghostel-title summary))
+       ghostel-title))
+
 (defun ghostel-default-notify (title body)
   "Show TITLE and BODY with `alert', else natively, else with `message'.
 The alert package (https://github.com/jwiegley/alert) picks a backend
 per platform: osascript on macOS, libnotify on Linux, etc.  Without
 it, `ghostel-native-notify' shows a Windows tray notification or a
 D-Bus notification.  An empty TITLE, as in iTerm2-style OSC 9, shows
-the buffer name instead."
-  (let ((summary (if (or (null title) (string-empty-p title))
-                     (buffer-name)
-                   title)))
+the buffer name instead.  An empty BODY shows the terminal title
+\(`ghostel-title'), unless TITLE ends with it, else the buffer name."
+  (let* ((summary (if (or (null title) (string-empty-p title))
+                      (buffer-name)
+                    title))
+         (text (if (or (null body) (string-empty-p body))
+                   (or (ghostel-status--notify-session summary) (buffer-name))
+                 body)))
     (cond ((and (require 'alert nil t) (fboundp 'alert))
-           (alert body :title summary))
+           (alert text :title summary))
           ((progn (require 'ghostel-notify)
-                  (ghostel-native-notify summary body)))
-          (t (message "%s: %s" summary body)))))
+                  (ghostel-native-notify summary text)))
+          (t (message "%s: %s" summary text)))))
 
 (defun ghostel-tty-forward-notify (title body)
   "Forward notifications to the outer terminal.
 On a tty frame, re-emit TITLE and BODY as OSC 9 (empty TITLE) or
 OSC 777 to the frame showing this buffer, else the selected frame.
+An empty BODY falls back to `ghostel-title', else the buffer name.
 On a GUI frame, fall back to `ghostel-default-notify'.
 Use in place of `ghostel-default-notify' in
 `ghostel-notification-functions'."
   (let ((frame (window-frame (get-buffer-window nil t))))
     (if (tty-type frame)
-        (send-string-to-terminal
-         (if (string-empty-p title)
-             (format "\e]9;%s\e\\" body)
-           (format "\e]777;notify;%s;%s\e\\" title body))
-         frame)
+        (let ((text (if (or (null body) (string-empty-p body))
+                        (or (ghostel-status--notify-session (or title ""))
+                            (buffer-name))
+                      body)))
+          (send-string-to-terminal
+           (if (or (null title) (string-empty-p title))
+               (format "\e]9;%s\e\\" text)
+             (format "\e]777;notify;%s;%s\e\\" title text))
+           frame))
       (ghostel-default-notify title body))))
 
 (defun ghostel--handle-notification (title body)
@@ -613,17 +631,37 @@ buffer, and `ghostel-status-inhibit-notify' is nil."
 (defun ghostel-status-notify (id old new)
   "Notify when record ID changing from OLD to NEW needs attention.
 Runs `ghostel-notification-functions' with the record's title, else
-its app, and its message, else its state, deferred;
-`ghostel-status-attention-p' is the condition."
+its app, after its mode line label, like ✅, and its message, deferred;
+`ghostel-status-attention-p' is the condition.  Without a message, the
+text is the state, or empty when the label shows it.  With a label but
+neither title nor app, the buffer name follows the label.  The terminal
+title (`ghostel-title'), such as an agent's session name, follows a
+non-empty text unless the title ends with it, and replaces an empty
+text, else the buffer name does."
   (when (ghostel-status-attention-p old new)
-    (let ((state (plist-get new :state)))
+    (let* ((state (plist-get new :state))
+           (name (or (plist-get new :title) (ghostel-status-app id)))
+           (label (when-let* ((label (ghostel-status-label
+                                      (list (cons id new))))
+                              (label (string-trim-left
+                                      (substring-no-properties label)))
+                              ((not (string-empty-p label))))
+                    label))
+           (title (if label
+                      (concat label " " (or name (buffer-name)))
+                    (or name "")))
+           (text (or (plist-get new :msg)
+                     (cond (label "")
+                           ((plist-get new :kind)
+                            (format "%s: %s" state (plist-get new :kind)))
+                           (t (symbol-name state)))))
+           (session (ghostel-status--notify-session title)))
       (ghostel--defer
        #'ghostel--run-hook-safely 'ghostel-notification-functions
-       (or (plist-get new :title) (ghostel-status-app id) "")
-       (or (plist-get new :msg)
-           (if-let* ((kind (plist-get new :kind)))
-               (format "%s: %s" state kind)
-             (symbol-name state)))))))
+       title
+       (cond ((string-empty-p text) (or session (buffer-name)))
+             (session (format "%s — %s" text session))
+             (t text))))))
 
 
 ;;; Indicator across terminals

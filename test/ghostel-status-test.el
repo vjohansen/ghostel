@@ -643,30 +643,47 @@ Without a graphic display the string comes back as it is."
                (lambda (_buf) focused))
               (ghostel-notification-functions
                (list (lambda (title body) (push (cons title body) calls))))
-              (ghostel-program-status-functions '(ghostel-status-notify)))
+              (ghostel-program-status-functions '(ghostel-status-notify))
+              (ghostel-status-mode-line-labels 'words))
       (with-temp-buffer
         (ghostel-status-test--report "working" nil nil nil "cargo")
         (should-not calls)
         (ghostel-status-test--report "blocked" nil "permission" nil "cargo" nil "Apply plan?")
         (ghostel-status-test--report "blocked" nil "permission" nil "cargo" nil "Apply plan?")
-        (should (equal '(("cargo" . "Apply plan?")) calls))
+        (should (equal '(("[blocked: permission] cargo" . "Apply plan?")) calls))
         (ghostel-status-test--report "blocked" nil "question")
-        (should (equal '(("cargo" . "Apply plan?")) calls))
-        ;; The root's last report had no app, so the child inherits none.
+        (should (= 1 (length calls)))
+        ;; The root's last report had no app, so the child inherits none and
+        ;; the buffer name follows the label; the label shows the state, so
+        ;; the buffer name is also the text.
         (ghostel-status-test--report "done" "child")
-        (should (equal '(("" . "done") ("cargo" . "Apply plan?")) calls))
+        (should (equal (cons (concat "[done] " (buffer-name)) (buffer-name))
+                       (car calls)))
         (ghostel-status-test--report "done")
-        (should (equal '(("" . "done") ("" . "done") ("cargo" . "Apply plan?"))
-                       calls))
+        (should (= 3 (length calls)))
+        (should (equal (cons (concat "[done] " (buffer-name)) (buffer-name))
+                       (car calls)))
         (setq focused t)
         (ghostel-status-test--report "error")
         (should (= 3 (length calls)))
         (setq focused nil)
-        (let ((ghostel-status-notify-states '(blocked)))
+        ;; Without a label, the text is the state.
+        (let ((ghostel-status-notify-states '(blocked))
+              (ghostel-status-mode-line-labels nil))
           (ghostel-status-test--report "done")
           (should (= 3 (length calls)))
           (ghostel-status-test--report "blocked" nil "auth")
-          (should (equal '("" . "blocked: auth") (car calls))))))))
+          (should (equal '("" . "blocked: auth") (car calls)))
+          ;; The terminal title follows the text.
+          (setq-local ghostel-title "Fix bug")
+          (ghostel-status-test--report "working")
+          (ghostel-status-test--report "blocked" nil "auth")
+          (should (equal '("" . "blocked: auth — Fix bug") (car calls)))
+          ;; An empty label counts as none.
+          (let ((ghostel-status-notify-states '(done))
+                (ghostel-status-mode-line-labels '((done . ""))))
+            (ghostel-status-test--report "done")
+            (should (equal '("" . "done — Fix bug") (car calls)))))))))
 
 (ert-deftest ghostel-status-test-notify-unless-focus ()
   "With `focus', no notification while Emacs has focus; nil always notifies."
@@ -705,6 +722,7 @@ Without a graphic display the string comes back as it is."
   "OSC 9 / OSC 777 stop while the program reports OSC 7501; status still notifies."
   (let* ((calls nil)
          (ghostel-program-status-functions '(ghostel-status-notify))
+         (ghostel-status-mode-line-labels nil)
          (ghostel-notification-functions
           (list (lambda (title body) (push (cons title body) calls)))))
     (cl-letf (((symbol-function 'ghostel--defer)
@@ -806,7 +824,8 @@ Without a graphic display the string comes back as it is."
                (lambda (fn &rest args) (apply fn args)))
               ((symbol-function 'ghostel-buffer-focused-p) #'ignore)
               (ghostel-notification-functions
-               (list (lambda (title body) (push (cons title body) calls)))))
+               (list (lambda (title body) (push (cons title body) calls))))
+              (ghostel-status-mode-line-labels 'words))
       (ghostel-status-test--with-terminals (a)
         (let ((ghostel-program-status-functions
                (list #'ghostel-status-notify
@@ -823,7 +842,7 @@ Without a graphic display the string comes back as it is."
             ;; Without QUIET it notifies as a live report does.
             (ghostel-set-program-status
              '(("" :state blocked :app "agent") ("x" :state error)))
-            (should (equal '(("agent" . "error")) calls))))))))
+            (should (equal `(("[error] agent" . ,(buffer-name))) calls))))))))
 
 (ert-deftest ghostel-status-test-set-silences-osc9 ()
   "Records set count as OSC 7501 use; an empty set accepts OSC 9 again."

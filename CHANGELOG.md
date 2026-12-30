@@ -17,6 +17,9 @@ All notable changes to this project will be documented in this file.
   notification only in the echo area.
 
 ### Changed
+- Program status notifications put the record's mode line label, like ✅,
+  before the title, leave out the state text the label already shows, and
+  add the terminal title, such as an agent's session name, to the text.
 - `global-visual-line-mode` no longer turns on in new ghostel buffers.  Rows
   wider than the window, such as those with an emoji no font covers,
   wrapped onto a second line and pushed the rows below them down.  Add
