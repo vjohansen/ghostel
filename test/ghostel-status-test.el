@@ -668,6 +668,39 @@ Without a graphic display the string comes back as it is."
           (ghostel-status-test--report "blocked" nil "auth")
           (should (equal '("" . "blocked: auth") (car calls))))))))
 
+(ert-deftest ghostel-status-test-notify-unless-focus ()
+  "With `focus', no notification while Emacs has focus; nil always notifies."
+  (let ((calls 0)
+        (looked-at nil)
+        (focus t)
+        (ghostel-status-notify-unless 'focus))
+    (cl-letf (((symbol-function 'ghostel--defer)
+               (lambda (fn &rest args) (apply fn args)))
+              ((symbol-function 'ghostel-buffer-focused-p)
+               (lambda (_buf) looked-at))
+              ((symbol-function 'frame-focus-state)
+               (lambda (&optional _frame) focus))
+              (ghostel-notification-functions
+               (list (lambda (_title _body) (cl-incf calls))))
+              (ghostel-program-status-functions '(ghostel-status-notify)))
+      (with-temp-buffer
+        (ghostel-status-test--report "blocked")
+        (should (= 0 calls))
+        (setq focus nil)
+        (ghostel-status-test--report "done")
+        (should (= 1 calls))
+        ;; Focus unknown, as on a tty: only the terminal looked at is quiet.
+        (setq focus 'unknown)
+        (ghostel-status-test--report "error")
+        (should (= 2 calls))
+        (setq looked-at t)
+        (ghostel-status-test--report "blocked")
+        (should (= 2 calls))
+        (setq ghostel-status-notify-unless nil
+              focus t)
+        (ghostel-status-test--report "done")
+        (should (= 3 calls))))))
+
 (ert-deftest ghostel-status-test-osc7501-silences-notifications ()
   "OSC 9 / OSC 777 stop while the program reports OSC 7501; status still notifies."
   (let* ((calls nil)

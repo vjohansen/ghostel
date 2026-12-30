@@ -1097,7 +1097,10 @@ default members:
 - =ghostel-status-notify= sends a desktop notification through
   =ghostel-notification-functions= when any record enters a state in
   =ghostel-status-notify-states= (default: blocked, done, error) while its
-  buffer is not the one you are looking at.  The title is the record's
+  buffer is not the one you are looking at.  Set
+  =ghostel-status-notify-unless= to =focus= to notify only while no Emacs
+  frame has focus, or to nil to notify always; OSC 9 and OSC 777
+  notifications are not affected.  The title is the record's
   title, else its app; =ghostel-status-app= resolves an app inherited from
   an ancestor record.  To notify with more than title and text, for example
   buttons per kind, replace the member; =ghostel-status-attention-p= is its
@@ -1636,6 +1639,7 @@ tables below group them by area; defaults shown are the out-of-the-box values.
 | =ghostel-bell-functions=              | =(ghostel-ding)=               | Hook for the terminal bell.                                     |
 | =ghostel-program-status-functions=    | mode line and notify members | Hook for OSC 7501 / OSC 9;4 status records, =(ID OLD NEW)=.       |
 | =ghostel-status-notify-states=        | =(blocked done error)=         | Attention states: notify, =ghostel-status-next= and pickers.      |
+| =ghostel-status-notify-unless=        | =seen=                         | Quiet while =seen=, also on Emacs =focus=; nil always notifies.   |
 | =ghostel-status-indicator-states=     | =(blocked done error working)= | States =ghostel-status-indicator-mode= counts terminals in.       |
 | =ghostel-status-auto-acknowledge=     | =seen=                         | Acknowledge done and error when =seen=, on =input=, or never.       |
 | =ghostel-status-mode-line-labels=     | =emoji=                        | =emoji=, =words= or an alist of =format-spec= labels.                 |

@@ -76,11 +76,21 @@ Runs on the terminal output path, so keep handlers cheap."
 
 (defcustom ghostel-status-notify-states '(blocked done error)
   "States that need your attention.
-A record entering one notifies unless its buffer is the one you are
-looking at; a terminal holding one counts in `ghostel-status-buffers'
-and `ghostel-status-next'."
+A record entering one notifies, subject to `ghostel-status-notify-unless';
+a terminal holding one counts in `ghostel-status-buffers' and
+`ghostel-status-next'."
   :type '(set (const blocked) (const done) (const error)
               (const working) (const idle))
+  :group 'ghostel)
+
+(defcustom ghostel-status-notify-unless 'seen
+  "When a status change that needs attention does not notify.
+`seen' while its terminal is the buffer you are looking at, `focus'
+also while any Emacs frame has keyboard focus, nil never.  OSC 9 and
+OSC 777 notifications from programs are not affected."
+  :type '(choice (const :tag "Terminal looked at" seen)
+                 (const :tag "Emacs has focus" focus)
+                 (const :tag "Always notify" nil))
   :group 'ghostel)
 
 (defcustom ghostel-status-indicator-states '(blocked done error working)
@@ -579,13 +589,21 @@ lone root record working without a percentage runs a spinner when
 (defun ghostel-status-attention-p (old new)
   "Non-nil when a record changing from OLD to NEW needs your attention.
 That is, NEW enters a `ghostel-status-notify-states' state OLD did not
-have, the current buffer is not the one being looked at, and
-`ghostel-status-inhibit-notify' is nil."
+have, `ghostel-status-notify-unless' does not hold for the current
+buffer, and `ghostel-status-inhibit-notify' is nil."
   (let ((state (plist-get new :state)))
     (and (not ghostel-status-inhibit-notify)
          (memq state ghostel-status-notify-states)
          (not (eq state (plist-get old :state)))
-         (not (ghostel-buffer-focused-p (current-buffer))))))
+         (not (ghostel-status--notify-suppressed-p)))))
+
+(defun ghostel-status--notify-suppressed-p ()
+  "Non-nil when `ghostel-status-notify-unless' holds for the current buffer."
+  (pcase ghostel-status-notify-unless
+    ('seen (ghostel-buffer-focused-p (current-buffer)))
+    ('focus (or (ghostel-buffer-focused-p (current-buffer))
+                (seq-some (lambda (frame) (eq (frame-focus-state frame) t))
+                          (frame-list))))))
 
 (defun ghostel-status-notify (id old new)
   "Notify when record ID changing from OLD to NEW needs attention.

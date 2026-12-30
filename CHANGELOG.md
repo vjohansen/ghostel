@@ -8,6 +8,9 @@ All notable changes to this project will be documented in this file.
 - `ghostel-fit-glyphs` scales the glyphs of a string that are taller than
   the font of the line showing it, for packages that show program status
   labels in a tab line or header line.
+- `ghostel-status-notify-unless` sets when a program status change does
+  not notify: `seen` (the default) while its terminal is the buffer you are
+  looking at, `focus` also while any Emacs frame has focus, nil never.
 
 ### Changed
 - `global-visual-line-mode` no longer turns on in new ghostel buffers.  Rows
